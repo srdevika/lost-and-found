@@ -1,0 +1,166 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String         @id @default(uuid())
+  email           String         @unique
+  password        String
+  name            String
+  avatar          String?
+  role            Role           @default(USER)
+  trustScore      TrustScore?
+  lostItems       LostItem[]
+  foundItems      FoundItem[]
+  claims          Claim[]
+  reports         Report[]
+  senderChats     ChatMessage[]  @relation("Sender")
+  receiverChats   ChatMessage[]  @relation("Receiver")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model TrustScore {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id])
+  score           Int      @default(100)
+  successfulReturns Int    @default(0)
+  failedClaims    Int      @default(0)
+  reportsCount    Int      @default(0)
+  lastUpdated     DateTime @updatedAt
+}
+
+model LostItem {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  name            String
+  category        String
+  color           String?
+  material        String?
+  description     String?
+  dateLost        DateTime
+  locationText    String
+  latitude        Float
+  longitude       Float
+  imageUrl        String?   // Optional image for lost item
+  status          ItemStatus @default(OPEN)
+  matches         Match[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model FoundItem {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  category        String?
+  color           String?
+  description     String?
+  foundDate       DateTime  @default(now())
+  locationText    String?
+  latitude        Float
+  longitude       Float
+  imageUrl        String    // Mandatory for found item
+  status          ItemStatus @default(OPEN)
+  storageLocation String?
+  finderPreference FinderPreference?
+  matches         Match[]
+  claims          Claim[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+enum ItemStatus {
+  OPEN
+  CLAIMED
+  RESOLVED
+  CANCELLED
+}
+
+enum FinderPreference {
+  MEET
+  POLICE_STATION
+  COURIER
+}
+
+model Match {
+  id              String    @id @default(uuid())
+  lostItemId      String
+  lostItem        LostItem  @relation(fields: [lostItemId], references: [id])
+  foundItemId     String
+  foundItem       FoundItem @relation(fields: [foundItemId], references: [id])
+  confidence      Float
+  status          MatchStatus @default(PENDING)
+  createdAt       DateTime  @default(now())
+}
+
+enum MatchStatus {
+  PENDING
+  REVIEWED
+  REJECTED
+  ACCEPTED
+}
+
+model Claim {
+  id              String    @id @default(uuid())
+  foundItemId     String
+  foundItem       FoundItem @relation(fields: [foundItemId], references: [id])
+  claimantId      String
+  claimant        User      @relation(fields: [claimantId], references: [id])
+  status          ClaimStatus @default(PENDING)
+  verificationData String?  // Encrypted answers or proof
+  chatSessionId   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+enum ClaimStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  COMPLETED
+}
+
+model ChatMessage {
+  id              String    @id @default(uuid())
+  senderId        String
+  sender          User      @relation("Sender", fields: [senderId], references: [id])
+  receiverId      String
+  receiver        User      @relation("Receiver", fields: [receiverId], references: [id])
+  content         String
+  isImage         Boolean   @default(false)
+  isBlurred       Boolean   @default(false) // For images before verification
+  claimId         String?
+  createdAt       DateTime  @default(now())
+}
+
+model Report {
+  id              String    @id @default(uuid())
+  reporterId      String
+  reporter        User      @relation(fields: [reporterId], references: [id])
+  targetId        String?
+  reason          String
+  status          ReportStatus @default(OPEN)
+  createdAt       DateTime  @default(now())
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
